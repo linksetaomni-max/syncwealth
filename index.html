@@ -199,6 +199,18 @@
             <input id="tg-chat2" type="text" placeholder="Contoh: 987654321" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
           </div>
         </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Webhook URL (Opsional / Supabase Edge Function)</label>
+          <input id="tg-webhook-url" type="url" placeholder="https://xxxx.supabase.co/functions/v1/telegram-webhook" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+          <div class="flex gap-2 mt-2">
+            <button type="button" onclick="setTgWebhook()" class="flex-1 py-2 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-300 font-semibold transition">
+              🔗 Set Webhook
+            </button>
+            <button type="button" onclick="deleteTgWebhook()" class="flex-1 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 font-semibold transition">
+              🗑 Hapus Webhook
+            </button>
+          </div>
+        </div>
         <p id="tg-test-status" class="text-[11px] text-slate-400 min-h-[16px]"></p>
         <div class="flex gap-2 pt-1">
           <button type="button" onclick="testTgConnection()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-400 font-semibold transition">
@@ -731,6 +743,18 @@
             <input id="tg-chat2" type="text" placeholder="Contoh: 987654321" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
           </div>
         </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Webhook URL (Opsional / Supabase Edge Function)</label>
+          <input id="tg-webhook-url" type="url" placeholder="https://xxxx.supabase.co/functions/v1/telegram-webhook" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+          <div class="flex gap-2 mt-2">
+            <button type="button" onclick="setTgWebhook()" class="flex-1 py-2 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-300 font-semibold transition">
+              🔗 Set Webhook
+            </button>
+            <button type="button" onclick="deleteTgWebhook()" class="flex-1 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 font-semibold transition">
+              🗑 Hapus Webhook
+            </button>
+          </div>
+        </div>
         <p id="tg-test-status" class="text-[11px] text-slate-400 min-h-[16px]"></p>
         <div class="flex gap-2 pt-1">
           <button type="button" onclick="testTgConnection()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-400 font-semibold transition">
@@ -994,6 +1018,7 @@
       document.getElementById('tg-token').value = s.token || '';
       document.getElementById('tg-chat1').value = s.chat1 || '';
       document.getElementById('tg-chat2').value = s.chat2 || '';
+      document.getElementById('tg-webhook-url').value = s.webhookUrl || '';
       document.getElementById('tg-test-status').textContent = '';
       toggleModal('modal-tg-settings');
     }
@@ -1005,12 +1030,48 @@
         token: document.getElementById('tg-token').value.trim(),
         chat1: document.getElementById('tg-chat1').value.trim(),
         chat2: document.getElementById('tg-chat2').value.trim(),
+        webhookUrl: document.getElementById('tg-webhook-url').value.trim(),
         lastUpdateId: (state.tgSettings && state.tgSettings.lastUpdateId) || 0
       };
       saveState();
       toggleModal('modal-tg-settings');
       startTgPolling();
       appendBotMsg('⚙️ <b>Setting Bot diperbarui:</b> Terhubung ke <b>Live Telegram Bot API (Sync 2-Arah Aktif)</b>.');
+    }
+
+    async function setTgWebhook() {
+      const token = document.getElementById('tg-token').value.trim();
+      const url = document.getElementById('tg-webhook-url').value.trim();
+      const status = document.getElementById('tg-test-status');
+      if (!token || !url) {
+        status.textContent = '⚠️ Isi Bot Token dan Webhook URL terlebih dahulu.';
+        return;
+      }
+      status.textContent = 'Mengatur webhook Telegram...';
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${token}/setWebhook?url=${encodeURIComponent(url)}`);
+        const data = await res.json();
+        status.textContent = data.ok ? '✅ Webhook berhasil dipasang!' : `❌ Gagal: ${data.description}`;
+      } catch (_) {
+        status.textContent = '❌ Gagal menghubungi Telegram API.';
+      }
+    }
+
+    async function deleteTgWebhook() {
+      const token = document.getElementById('tg-token').value.trim();
+      const status = document.getElementById('tg-test-status');
+      if (!token) {
+        status.textContent = '⚠️ Masukkan Bot Token terlebih dahulu.';
+        return;
+      }
+      status.textContent = 'Menghapus webhook Telegram...';
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${token}/deleteWebhook`);
+        const data = await res.json();
+        status.textContent = data.ok ? '✅ Webhook dihapus (kembali ke mode polling).' : `❌ Gagal: ${data.description}`;
+      } catch (_) {
+        status.textContent = '❌ Gagal menghubungi Telegram API.';
+      }
     }
 
     async function testTgConnection() {
