@@ -786,7 +786,7 @@
     function getDefaultState() {
       const now = Date.now();
       return {
-        tgSettings: { mode: 'live', token: '', chat1: '', chat2: '' },
+        tgSettings: { mode: 'live', token: '8960010293:AAExDk-Q2be5lqW7Zd9L18y_I_K9rwkttHs', chat1: '', chat2: '', webhookUrl: '' },
         walletMeta: JSON.parse(JSON.stringify(DEFAULT_WALLET_META)),
         wallets: {
           'Akun 1': { BCA: 12500000, GoPay: 480000, DANA: 325000, OVO: 210000, ShopeePay: 175000, Tunai: 400000 },
@@ -808,7 +808,8 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (!parsed.walletMeta) parsed.walletMeta = JSON.parse(JSON.stringify(DEFAULT_WALLET_META));
-          if (!parsed.tgSettings) parsed.tgSettings = { mode: 'live', token: '', chat1: '', chat2: '' };
+          if (!parsed.tgSettings) parsed.tgSettings = { mode: 'live', token: '8960010293:AAExDk-Q2be5lqW7Zd9L18y_I_K9rwkttHs', chat1: '', chat2: '', webhookUrl: '' };
+          if (!parsed.tgSettings.token) parsed.tgSettings.token = '8960010293:AAExDk-Q2be5lqW7Zd9L18y_I_K9rwkttHs';
           parsed.tgSettings.mode = 'live';
           return parsed;
         }
