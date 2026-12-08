@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0B0F19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>SyncWealth Pro — Multi-Account & E-Wallet Finance</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- MODAL TAMBAH DOMPET / BANK -->
+  <div id="modal-add-wallet" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-white">Tambah Akun E-Wallet / Bank</h3>
+        <button onclick="toggleModal('modal-add-wallet')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <form onsubmit="handleAddWallet(event)" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Nama Dompet / Bank</label>
+            <input id="w-name" type="text" required placeholder="Contoh: Mandiri / SeaBank" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Kategori</label>
+            <select id="w-type" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white">
+              <option value="bank">Bank</option>
+              <option value="ewallet">E-Wallet</option>
+              <option value="cash">Tunai</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Saldo Awal Akun 1 (Rp)</label>
+            <input id="w-bal1" type="number" min="0" value="0" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Saldo Awal Akun 2 (Rp)</label>
+            <input id="w-bal2" type="number" min="0" value="0" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+          </div>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold transition mt-2">
+          Simpan Dompet / Bank
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL SCAN STRUK KAMERA -->
+  <div id="modal-scan-struk" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-white">📷 Scan Struk Belanja</h3>
+        <button onclick="closeScanModal()" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <div class="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-800 aspect-video flex items-center justify-center">
+        <video id="scan-video" autoplay playsinline class="w-full h-full object-cover"></video>
+        <canvas id="scan-canvas" class="hidden"></canvas>
+        <input id="scan-file" type="file" accept="image/*" class="hidden" onchange="handleScanFile(event)" />
+        <div class="absolute inset-4 border-2 border-dashed border-cyan-400/60 rounded-lg pointer-events-none"></div>
+        <p id="scan-status" class="absolute bottom-2 left-2 right-2 text-center text-[11px] bg-black/75 text-cyan-300 py-1 px-2 rounded-md">
+          Membuka kamera...
+        </p>
+      </div>
+
+      <form onsubmit="handleScanSubmit(event)" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Dompet / E-Wallet</label>
+            <select id="scan-wallet" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white"></select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Nominal Terbaca (Rp)</label>
+            <input id="scan-nominal" type="number" min="1" required placeholder="58000" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Keterangan / Merchant</label>
+          <input id="scan-ket" type="text" required placeholder="Contoh: Struk QRIS Merchant" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="captureReceipt()" class="flex-1 py-2.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-300 font-semibold transition">
+            📸 Ambil & Scan AI
+          </button>
+          <button type="button" onclick="document.getElementById('scan-file').click()" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition" title="Upload foto struk">
+            📁
+          </button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold transition">
+            Simpan ke Aplikasi
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL HAPUS DOMPET / BANK -->
+  <div id="modal-delete-wallet" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-white">🗑 Hapus Akun Dompet / Bank</h3>
+        <button onclick="toggleModal('modal-delete-wallet')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Pilih Dompet / Bank yang akan dihapus</label>
+          <select id="del-wallet-select" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white"></select>
+        </div>
+        <button onclick="confirmDeleteWalletFromModal()" class="w-full py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold transition">
+          Hapus Dompet
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL SETTING SUPABASE -->
+  <div id="modal-supabase-settings" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-white">☁️ Setting Supabase Cloud</h3>
+        <button onclick="toggleModal('modal-supabase-settings')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <form onsubmit="saveSupabaseSettings(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Supabase Project URL</label>
+          <input id="sb-url" type="url" placeholder="https://xxxxx.supabase.co" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Supabase Anon Key</label>
+          <input id="sb-key" type="password" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+        </div>
+        <p class="text-[11px] text-slate-400">Jalankan file <code>supabase-schema.sql</code> di SQL Editor Supabase Anda sebelum menghubungkan.</p>
+        <button type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold transition">
+          Simpan & Hubungkan Supabase
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL SETTING AI -->
+  <div id="modal-ai-settings" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-white">🤖 Setting AI (OCR & Smart Parser)</h3>
+        <button onclick="toggleModal('modal-ai-settings')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <form onsubmit="saveAiSettings(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Bahasa AI OCR Struk</label>
+          <select id="ai-ocr-lang" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white">
+            <option value="ind+eng">Indonesia + Inggris (Direkomendasikan)</option>
+            <option value="ind">Indonesia Saja</option>
+            <option value="eng">Inggris Saja</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Gemini API Key (Opsional)</label>
+          <input id="ai-api-key" type="password" placeholder="AIzaSy... (opsional)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold transition">
+          Simpan Setting AI
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL SETTING BOT TELEGRAM -->
+  <div id="modal-tg-settings" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-white">⚙️ Setting Bot Telegram</h3>
+        <button onclick="toggleModal('modal-tg-settings')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <form onsubmit="saveTgSettings(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Mode Bot</label>
+          <select id="tg-mode" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white">
+            <option value="live">Live Telegram Bot API (Terhubung ke Telegram Asli)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Bot Token (dari @BotFather)</label>
+          <input id="tg-token" type="password" placeholder="123456789:ABCdefGHIjklMNO..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Chat ID Akun 1</label>
+            <input id="tg-chat1" type="text" placeholder="Contoh: 123456789" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Chat ID Akun 2</label>
+            <input id="tg-chat2" type="text" placeholder="Contoh: 987654321" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+          </div>
+        </div>
+        <p id="tg-test-status" class="text-[11px] text-slate-400 min-h-[16px]"></p>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="testTgConnection()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-400 font-semibold transition">
+            🔍 Test Koneksi
+          </button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold transition">
+            Simpan Setting
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] },
+          colors: {
+            darkbg: '#0B0F19',
+            cardbg: '#131A2A',
+            borderdark: '#1E293B'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background-color: #0B0F19; color: #F8FAFC; }
+    .glass-card { background: rgba(19, 26, 42, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); }
+    .wallet-scroll::-webkit-scrollbar { height: 6px; }
+    .wallet-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-20">
+
+  <!-- TOP NAVBAR -->
+  <header class="sticky top-0 z-30 glass-card border-b border-slate-800 px-4 lg:px-8 py-4">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center font-extrabold text-white shadow-lg shadow-cyan-500/20">
+          SW
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-lg tracking-tight text-white">SyncWealth Pro</h1>
+            <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 rounded-full flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Bot Sync Aktif
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">Multi-Akun & Integrasi E-Wallet Real-Time</p>
+        </div>
+      </div>
+
+      <!-- ACCOUNT SWITCHER (3 MODE) -->
+      <div class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+        <button onclick="setAccountFilter('ALL')" id="btn-ALL" class="acc-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-cyan-500 text-slate-950 shadow">
+          Gabungan (2 Akun)
+        </button>
+        <button onclick="setAccountFilter('Akun 1')" id="btn-Akun 1" class="acc-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
+          Akun 1
+        </button>
+        <button onclick="setAccountFilter('Akun 2')" id="btn-Akun 2" class="acc-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
+          Akun 2
+        </button>
+      </div>
+
+      <!-- ACTION BUTTONS & NAVBAR -->
+      <nav class="flex flex-wrap items-center gap-2">
+        <button onclick="document.getElementById('wallet-section').scrollIntoView({behavior:'smooth'})" class="px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition">
+          💳 E-Wallet
+        </button>
+        <button onclick="toggleModal('modal-add-wallet')" class="px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-xs font-semibold text-cyan-400 border border-cyan-500/30 transition">
+          + Dompet / Bank
+        </button>
+        <button onclick="openDeleteWalletModal()" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-xs font-semibold text-rose-400 border border-rose-500/30 transition">
+          🗑 Hapus Dompet
+        </button>
+        <button onclick="resetDemoData()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-amber-500/20 hover:text-amber-300 text-xs font-semibold text-slate-300 border border-slate-700 transition">
+          ↺ Reset
+        </button>
+
+        <!-- DROPDOWN SETTING -->
+        <div class="relative">
+          <button onclick="document.getElementById('setting-dropdown').classList.toggle('hidden')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white border border-slate-700 transition flex items-center gap-1.5">
+            ⚙️ Setting <span class="text-[10px]">▾</span>
+          </button>
+          <div id="setting-dropdown" class="hidden absolute right-0 mt-2 w-52 bg-slate-900 border border-slate-700 rounded-xl shadow-xl py-1.5 z-50 text-xs">
+            <button onclick="document.getElementById('setting-dropdown').classList.add('hidden'); openAiSettings()" class="w-full text-left px-4 py-2.5 hover:bg-slate-800 text-slate-200 flex items-center gap-2">
+              🤖 <span>Setting AI (OCR & Parser)</span>
+            </button>
+            <button onclick="document.getElementById('setting-dropdown').classList.add('hidden'); openTgSettings()" class="w-full text-left px-4 py-2.5 hover:bg-slate-800 text-slate-200 flex items-center gap-2">
+              ✈️ <span>Bot Telegram (2 Akun)</span>
+            </button>
+            <button onclick="document.getElementById('setting-dropdown').classList.add('hidden'); openSupabaseSettings()" class="w-full text-left px-4 py-2.5 hover:bg-slate-800 text-slate-200 flex items-center gap-2">
+              ☁️ <span>Supabase Cloud</span>
+            </button>
+          </div>
+        </div>
+
+        <button onclick="toggleModal('modal-transfer')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition">
+          ⇄ Transfer
+        </button>
+        <button onclick="toggleModal('modal-add')" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:opacity-90 text-xs font-bold text-white shadow-lg shadow-cyan-500/20 transition">
+          + Catat Manual
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 lg:px-8 pt-6 space-y-6">
+
+    <!-- KPI SUMMARY CARDS -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="glass-card rounded-2xl p-5 relative overflow-hidden">
+        <div class="absolute -right-6 -top-6 w-28 h-28 bg-cyan-500/10 rounded-full blur-2xl"></div>
+        <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Total Saldo Bersih (<span id="label-scope">Gabungan</span>)</p>
+        <h2 id="kpi-balance" class="text-3xl font-extrabold text-white mt-2">Rp 0</h2>
+        <p class="text-xs text-slate-400 mt-2">Tersinkronisasi otomatis lintas E-Wallet & Bank</p>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Total Pemasukan</p>
+          <span class="px-2 py-0.5 text-xs rounded-md bg-emerald-500/15 text-emerald-400 font-semibold">+ Masuk</span>
+        </div>
+        <h2 id="kpi-income" class="text-2xl font-bold text-emerald-400 mt-2">Rp 0</h2>
+        <p id="kpi-income-sub" class="text-xs text-slate-400 mt-2">0 transaksi tercatat</p>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Total Pengeluaran</p>
+          <span class="px-2 py-0.5 text-xs rounded-md bg-rose-500/15 text-rose-400 font-semibold">- Keluar</span>
+        </div>
+        <h2 id="kpi-expense" class="text-2xl font-bold text-rose-400 mt-2">Rp 0</h2>
+        <p id="kpi-expense-sub" class="text-xs text-slate-400 mt-2">0 transaksi tercatat</p>
+      </div>
+    </section>
+
+    <!-- MULTI E-WALLET CARDS -->
+    <section id="wallet-section">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-300">Saldo Dompet & E-Wallet Terhubung</h3>
+          <span class="text-xs text-slate-400">Otomatis terpotong/bertambah saat Bot Telegram menerima mutasi</span>
+        </div>
+        <button onclick="toggleModal('modal-add-wallet')" class="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-400 border border-cyan-500/30 text-xs font-semibold transition">
+          + Tambah Dompet / Bank
+        </button>
+      </div>
+      <div id="wallet-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- MAIN GRID: TELEGRAM BOT SIMULATOR + ANALYTICS -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- LOG RIWAYAT AKTIVITAS (5 COLS) -->
+      <div class="lg:col-span-5 glass-card rounded-2xl flex flex-col overflow-hidden border border-cyan-500/20">
+        <div class="bg-slate-900/90 px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-full bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400 font-bold text-sm">📋</div>
+            <div>
+              <h4 class="text-sm font-bold text-white">Log Riwayat Aktivitas</h4>
+              <p class="text-[11px] text-emerald-400">Aktif • Sinkronisasi 2 Akun</p>
+            </div>
+          </div>
+          <select id="bot-sender" class="bg-slate-800 text-xs font-semibold text-cyan-400 border border-slate-700 rounded-lg px-2.5 py-1.5 outline-none">
+            <option value="Akun 1">Akun 1</option>
+            <option value="Akun 2">Akun 2</option>
+          </select>
+        </div>
+
+        <!-- LOG MESSAGES -->
+        <div id="tg-chat-box" class="p-4 h-72 overflow-y-auto space-y-3 bg-[#0E1621] text-xs">
+          <div class="bg-slate-800/90 text-slate-200 p-3 rounded-2xl rounded-tl-none max-w-[90%] leading-relaxed">
+            📋 <b>Log Riwayat Aktivitas</b><br/>
+            Semua aktivitas transaksi, scan struk AI, dan sinkronisasi bot akan tercatat otomatis di sini.
+          </div>
+        </div>
+
+        <!-- QUICK COMMANDS & OCR SIMULATION -->
+        <div class="px-3 py-2 bg-slate-900/80 border-t border-slate-800 flex flex-wrap gap-1.5">
+          <button onclick="openScanModal()" class="px-2.5 py-1 rounded-md bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-[11px] text-indigo-300 font-semibold">
+            📷 Scan Struk
+          </button>
+        </div>
+
+        <!-- INPUT BAR -->
+        <form onsubmit="handleBotSubmit(event)" class="p-3 bg-slate-900 flex gap-2 border-t border-slate-800">
+          <input id="tg-input" type="text" placeholder="Ketik pesan ke bot (cth: Keluar 25000 DANA parkir)..." class="flex-1 bg-slate-800 text-xs text-white placeholder-slate-400 px-3.5 py-2.5 rounded-xl border border-slate-700 focus:border-cyan-500 outline-none" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition">
+            Kirim
+          </button>
+        </form>
+      </div>
+
+      <!-- ANALYTICS CHART & ACCOUNT COMPARISON (7 COLS) -->
+      <div class="lg:col-span-7 glass-card rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-sm font-bold text-white">Analitik Arus Kas & Kontribusi Akun</h3>
+            <p class="text-xs text-slate-400">Perbandingan transaksi real-time Akun 1 vs Akun 2</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="exportExcel()" class="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-400 border border-cyan-500/30 text-xs font-semibold transition">
+              📊 Export Excel (.xlsx)
+            </button>
+            <button onclick="exportCSV()" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-xs font-semibold transition">
+              ⬇ Export Laporan CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-col items-center">
+            <h4 class="text-xs font-bold text-cyan-400 mb-2">● Akun 1 (Pemasukan vs Pengeluaran)</h4>
+            <div class="h-48 w-full flex items-center justify-center">
+              <canvas id="chart-akun1"></canvas>
+            </div>
+            <div class="w-full flex justify-between text-[11px] mt-2 pt-2 border-t border-slate-800">
+              <span class="text-emerald-400">+ <b id="stat-inc1">Rp 0</b></span>
+              <span class="text-rose-400">- <b id="stat-exp1">Rp 0</b></span>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-col items-center">
+            <h4 class="text-xs font-bold text-fuchsia-400 mb-2">● Akun 2 (Pemasukan vs Pengeluaran)</h4>
+            <div class="h-48 w-full flex items-center justify-center">
+              <canvas id="chart-akun2"></canvas>
+            </div>
+            <div class="w-full flex justify-between text-[11px] mt-2 pt-2 border-t border-slate-800">
+              <span class="text-emerald-400">+ <b id="stat-inc2">Rp 0</b></span>
+              <span class="text-rose-400">- <b id="stat-exp2">Rp 0</b></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL TAMBAH TRANSAKSI MANUAL -->
+  <div id="modal-add" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-white">Catat Transaksi Baru</h3>
+        <button onclick="toggleModal('modal-add')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <form onsubmit="handleManualAdd(event)" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Pemilik Akun</label>
+            <select id="m-akun" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white">
+              <option value="Akun 1">Akun 1</option>
+              <option value="Akun 2">Akun 2</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Tipe Transaksi</label>
+            <select id="m-tipe" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white">
+              <option value="keluar">Pengeluaran (-)</option>
+              <option value="masuk">Pemasukan (+)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">E-Wallet / Rekening</label>
+            <select id="m-wallet" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white">
+              <option value="GoPay">GoPay</option>
+              <option value="DANA">DANA</option>
+              <option value="OVO">OVO</option>
+              <option value="ShopeePay">ShopeePay</option>
+              <option value="BCA">BCA</option>
+              <option value="Tunai">Tunai</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Nominal (Rp)</label>
+            <input id="m-nominal" type="number" min="1" required placeholder="50000" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Keterangan</label>
+          <input id="m-ket" type="text" required placeholder="Contoh: Belanja bulanan supermarket" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold transition mt-2">
+          Simpan & Sinkronkan
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL TRANSFER / TOP UP E-WALLET -->
+  <div id="modal-transfer" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-white">Top Up / Transfer Antar Dompet</h3>
+        <button onclick="toggleModal('modal-transfer')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <form onsubmit="handleTransfer(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Pemilik Akun</label>
+          <select id="t-akun" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white">
+            <option value="Akun 1">Akun 1</option>
+            <option value="Akun 2">Akun 2</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Dari Dompet</label>
+            <select id="t-from" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white">
+              <option value="BCA">BCA</option>
+              <option value="GoPay">GoPay</option>
+              <option value="DANA">DANA</option>
+              <option value="OVO">OVO</option>
+              <option value="ShopeePay">ShopeePay</option>
+              <option value="Tunai">Tunai</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Ke Dompet</label>
+            <select id="t-to" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white">
+              <option value="GoPay">GoPay</option>
+              <option value="DANA">DANA</option>
+              <option value="OVO">OVO</option>
+              <option value="ShopeePay">ShopeePay</option>
+              <option value="BCA">BCA</option>
+              <option value="Tunai">Tunai</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Nominal Transfer (Rp)</label>
+          <input id="t-nominal" type="number" min="1" required placeholder="250000" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:opacity-90 text-white font-bold transition mt-2">
+          Proses Transfer
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH DOMPET / BANK -->
+  <div id="modal-add-wallet" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-white">Tambah Akun E-Wallet / Bank</h3>
+        <button onclick="toggleModal('modal-add-wallet')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <form onsubmit="handleAddWallet(event)" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Nama Dompet / Bank</label>
+            <input id="w-name" type="text" required placeholder="Contoh: Mandiri / SeaBank" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Kategori</label>
+            <select id="w-type" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white">
+              <option value="bank">Bank</option>
+              <option value="ewallet">E-Wallet</option>
+              <option value="cash">Tunai</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Saldo Awal Akun 1 (Rp)</label>
+            <input id="w-bal1" type="number" min="0" value="0" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Saldo Awal Akun 2 (Rp)</label>
+            <input id="w-bal2" type="number" min="0" value="0" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+          </div>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold transition mt-2">
+          Simpan Dompet / Bank
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL SCAN STRUK KAMERA -->
+  <div id="modal-scan-struk" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-white">📷 Scan Struk Belanja</h3>
+        <button onclick="closeScanModal()" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <div class="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-800 aspect-video flex items-center justify-center">
+        <video id="scan-video" autoplay playsinline class="w-full h-full object-cover"></video>
+        <canvas id="scan-canvas" class="hidden"></canvas>
+        <input id="scan-file" type="file" accept="image/*" class="hidden" onchange="handleScanFile(event)" />
+        <div class="absolute inset-4 border-2 border-dashed border-cyan-400/60 rounded-lg pointer-events-none"></div>
+        <p id="scan-status" class="absolute bottom-2 left-2 right-2 text-center text-[11px] bg-black/75 text-cyan-300 py-1 px-2 rounded-md">
+          Membuka kamera...
+        </p>
+      </div>
+
+      <form onsubmit="handleScanSubmit(event)" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Dompet / E-Wallet</label>
+            <select id="scan-wallet" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white"></select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Nominal Terbaca (Rp)</label>
+            <input id="scan-nominal" type="number" min="1" required placeholder="58000" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Keterangan / Merchant</label>
+          <input id="scan-ket" type="text" required placeholder="Contoh: Struk QRIS Merchant" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="captureReceipt()" class="flex-1 py-2.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-300 font-semibold transition">
+            📸 Ambil & Scan AI
+          </button>
+          <button type="button" onclick="document.getElementById('scan-file').click()" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition" title="Upload foto struk">
+            📁
+          </button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold transition">
+            Simpan ke Aplikasi
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL HAPUS DOMPET / BANK -->
+  <div id="modal-delete-wallet" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-white">🗑 Hapus Akun Dompet / Bank</h3>
+        <button onclick="toggleModal('modal-delete-wallet')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Pilih Dompet / Bank yang akan dihapus</label>
+          <select id="del-wallet-select" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white"></select>
+        </div>
+        <button onclick="confirmDeleteWalletFromModal()" class="w-full py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold transition">
+          Hapus Dompet
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL SETTING SUPABASE -->
+  <div id="modal-supabase-settings" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-white">☁️ Setting Supabase Cloud</h3>
+        <button onclick="toggleModal('modal-supabase-settings')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <form onsubmit="saveSupabaseSettings(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Supabase Project URL</label>
+          <input id="sb-url" type="url" placeholder="https://xxxxx.supabase.co" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Supabase Anon Key</label>
+          <input id="sb-key" type="password" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+        </div>
+        <p class="text-[11px] text-slate-400">Jalankan file <code>supabase-schema.sql</code> di SQL Editor Supabase Anda sebelum menghubungkan.</p>
+        <button type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold transition">
+          Simpan & Hubungkan Supabase
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL SETTING AI -->
+  <div id="modal-ai-settings" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-white">🤖 Setting AI (OCR & Smart Parser)</h3>
+        <button onclick="toggleModal('modal-ai-settings')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <form onsubmit="saveAiSettings(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Bahasa AI OCR Struk</label>
+          <select id="ai-ocr-lang" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white">
+            <option value="ind+eng">Indonesia + Inggris (Direkomendasikan)</option>
+            <option value="ind">Indonesia Saja</option>
+            <option value="eng">Inggris Saja</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Gemini API Key (Opsional)</label>
+          <input id="ai-api-key" type="password" placeholder="AIzaSy... (opsional)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold transition">
+          Simpan Setting AI
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL SETTING BOT TELEGRAM -->
+  <div id="modal-tg-settings" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-white">⚙️ Setting Bot Telegram</h3>
+        <button onclick="toggleModal('modal-tg-settings')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <form onsubmit="saveTgSettings(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Mode Bot</label>
+          <select id="tg-mode" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white">
+            <option value="live">Live Telegram Bot API (Terhubung ke Telegram Asli)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Bot Token (dari @BotFather)</label>
+          <input id="tg-token" type="password" placeholder="123456789:ABCdefGHIjklMNO..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Chat ID Akun 1</label>
+            <input id="tg-chat1" type="text" placeholder="Contoh: 123456789" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Chat ID Akun 2</label>
+            <input id="tg-chat2" type="text" placeholder="Contoh: 987654321" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+          </div>
+        </div>
+        <p id="tg-test-status" class="text-[11px] text-slate-400 min-h-[16px]"></p>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="testTgConnection()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-400 font-semibold transition">
+            🔍 Test Koneksi
+          </button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold transition">
+            Simpan Setting
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'syncwealth_pro_state_v1';
+    const DEFAULT_WALLET_META = {
+      BCA:       { badge: 'bg-blue-500/15 text-blue-400 border-blue-500/30', icon: '🏦' },
+      GoPay:     { badge: 'bg-sky-500/15 text-sky-400 border-sky-500/30', icon: '💠' },
+      DANA:      { badge: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30', icon: '💳' },
+      OVO:       { badge: 'bg-purple-500/15 text-purple-400 border-purple-500/30', icon: '🟣' },
+      ShopeePay: { badge: 'bg-orange-500/15 text-orange-400 border-orange-500/30', icon: '🧡' },
+      Tunai:     { badge: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30', icon: '💵' }
+    };
+
+    let currentAccountFilter = 'ALL';
+    let chartAkun1Instance = null;
+    let chartAkun2Instance = null;
+
+    function getDefaultState() {
+      const now = Date.now();
+      return {
+        tgSettings: { mode: 'live', token: '', chat1: '', chat2: '' },
+        walletMeta: JSON.parse(JSON.stringify(DEFAULT_WALLET_META)),
+        wallets: {
+          'Akun 1': { BCA: 12500000, GoPay: 480000, DANA: 325000, OVO: 210000, ShopeePay: 175000, Tunai: 400000 },
+          'Akun 2': { BCA: 8400000,  GoPay: 290000, DANA: 410000, OVO: 150000, ShopeePay: 260000, Tunai: 250000 }
+        },
+        transactions: [
+          { id: 1, ts: now - 3600000 * 6, akun: 'Akun 1', wallet: 'BCA',       tipe: 'masuk',  nominal: 8500000, ket: 'Gaji Bulanan',       sumber: 'Auto-Notif' },
+          { id: 2, ts: now - 3600000 * 4, akun: 'Akun 1', wallet: 'GoPay',     tipe: 'keluar', nominal: 42000,   ket: 'Kopi Kenangan',      sumber: 'Telegram Bot' },
+          { id: 3, ts: now - 3600000 * 3, akun: 'Akun 2', wallet: 'DANA',      tipe: 'keluar', nominal: 150000,  ket: 'Token Listrik PLN',  sumber: 'Telegram Bot' },
+          { id: 4, ts: now - 3600000 * 2, akun: 'Akun 2', wallet: 'ShopeePay', tipe: 'keluar', nominal: 89000,   ket: 'Belanja Kebutuhan',  sumber: 'Input Web' },
+          { id: 5, ts: now - 3600000 * 1, akun: 'Akun 1', wallet: 'OVO',       tipe: 'keluar', nominal: 65000,   ket: 'Makan Malam QRIS',   sumber: 'OCR Struk' }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (!parsed.walletMeta) parsed.walletMeta = JSON.parse(JSON.stringify(DEFAULT_WALLET_META));
+          if (!parsed.tgSettings) parsed.tgSettings = { mode: 'live', token: '', chat1: '', chat2: '' };
+          parsed.tgSettings.mode = 'live';
+          return parsed;
+        }
+      } catch (_) {}
+      const def = getDefaultState();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(def));
+      return def;
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function formatRp(n) {
+      return 'Rp ' + Math.round(n).toLocaleString('id-ID');
+    }
+
+    function formatTime(ts) {
+      return new Date(ts).toLocaleString('id-ID', {
+        day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    function setAccountFilter(scope) {
+      currentAccountFilter = scope;
+      document.getElementById('label-scope').textContent = scope === 'ALL' ? 'Gabungan' : scope;
+      document.querySelectorAll('.acc-btn').forEach(btn => {
+        const active = btn.id === 'btn-' + scope;
+        btn.className = active
+          ? 'acc-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-cyan-500 text-slate-950 shadow'
+          : 'acc-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+      });
+      renderAll();
+    }
+
+    function handleAddWallet(e) {
+      e.preventDefault();
+      const name = document.getElementById('w-name').value.trim();
+      const type = document.getElementById('w-type').value;
+      const bal1 = Number(document.getElementById('w-bal1').value) || 0;
+      const bal2 = Number(document.getElementById('w-bal2').value) || 0;
+
+      if (!name) return;
+      if (state.walletMeta[name]) {
+        alert(`Dompet/Bank "${name}" sudah ada.`);
+        return;
+      }
+
+      const typeStyles = {
+        bank:    { badge: 'bg-blue-500/15 text-blue-400 border-blue-500/30', icon: '🏦' },
+        ewallet: { badge: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30', icon: '💳' },
+        cash:    { badge: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30', icon: '💵' }
+      };
+
+      state.walletMeta[name] = typeStyles[type] || typeStyles.ewallet;
+      state.wallets['Akun 1'][name] = bal1;
+      state.wallets['Akun 2'][name] = bal2;
+
+      saveState();
+      renderAll();
+      e.target.reset();
+      toggleModal('modal-add-wallet');
+    }
+
+    function deleteWallet(name) {
+      const keys = Object.keys(state.walletMeta);
+      if (keys.length <= 1) {
+        alert('Minimal harus ada 1 dompet atau bank tersisa.');
+        return;
+      }
+      if (!confirm(`Hapus dompet/bank "${name}" dari Akun 1 & Akun 2?`)) return;
+
+      delete state.walletMeta[name];
+      delete state.wallets['Akun 1'][name];
+      delete state.wallets['Akun 2'][name];
+      saveState();
+      renderAll();
+    }
+
+    function syncWalletSelects() {
+      const names = Object.keys(state.walletMeta);
+      const optionsHtml = names.map(n => `<option value="${n}">${n}</option>`).join('');
+      ['m-wallet', 't-from', 't-to', 'scan-wallet', 'del-wallet-select'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value;
+        el.innerHTML = optionsHtml;
+        if (names.includes(prev)) el.value = prev;
+      });
+      const filterEl = document.getElementById('filter-wallet');
+      if (filterEl) {
+        const prev = filterEl.value;
+        filterEl.innerHTML = `<option value="ALL">Semua Dompet</option>` + optionsHtml;
+        filterEl.value = (prev === 'ALL' || names.includes(prev)) ? prev : 'ALL';
+      }
+    }
+
+    function toggleModal(id) {
+      document.getElementById(id).classList.toggle('hidden');
+    }
+
+    function addTransaction({ akun, wallet, tipe, nominal, ket, sumber }) {
+      const amount = Math.abs(Number(nominal));
+      if (!amount || !state.wallets[akun] || state.wallets[akun][wallet] === undefined) return false;
+
+      if (tipe === 'masuk') {
+        state.wallets[akun][wallet] += amount;
+      } else if (tipe === 'keluar') {
+        state.wallets[akun][wallet] -= amount;
+      }
+
+      state.transactions.unshift({
+        id: Date.now() + Math.random(),
+        ts: Date.now(),
+        akun,
+        wallet,
+        tipe,
+        nominal: amount,
+        ket,
+        sumber
+      });
+
+      saveState();
+      renderAll();
+      return true;
+    }
+
+    function handleManualAdd(e) {
+      e.preventDefault();
+      const akun = document.getElementById('m-akun').value;
+      const tipe = document.getElementById('m-tipe').value;
+      const wallet = document.getElementById('m-wallet').value;
+      const nominal = document.getElementById('m-nominal').value;
+      const ket = document.getElementById('m-ket').value.trim();
+
+      if (addTransaction({ akun, wallet, tipe, nominal, ket, sumber: 'Input Web' })) {
+        e.target.reset();
+        toggleModal('modal-add');
+      }
+    }
+
+    function handleTransfer(e) {
+      e.preventDefault();
+      const akun = document.getElementById('t-akun').value;
+      const from = document.getElementById('t-from').value;
+      const to = document.getElementById('t-to').value;
+      const nominal = Number(document.getElementById('t-nominal').value);
+
+      if (from === to || nominal <= 0) {
+        alert('Pilih dompet asal dan tujuan yang berbeda dengan nominal valid.');
+        return;
+      }
+
+      state.wallets[akun][from] -= nominal;
+      state.wallets[akun][to] += nominal;
+      state.transactions.unshift({
+        id: Date.now(),
+        ts: Date.now(),
+        akun,
+        wallet: `${from} → ${to}`,
+        tipe: 'transfer',
+        nominal,
+        ket: `Top Up / Transfer ${from} ke ${to}`,
+        sumber: 'Transfer Web'
+      });
+
+      saveState();
+      renderAll();
+      e.target.reset();
+      toggleModal('modal-transfer');
+    }
+
+    function openDeleteWalletModal() {
+      syncWalletSelects();
+      toggleModal('modal-delete-wallet');
+    }
+
+    function confirmDeleteWalletFromModal() {
+      const name = document.getElementById('del-wallet-select').value;
+      if (!name) return;
+      toggleModal('modal-delete-wallet');
+      deleteWallet(name);
+    }
+
+    function openAiSettings() {
+      const ai = state.aiSettings || { lang: 'ind+eng', apiKey: '' };
+      document.getElementById('ai-ocr-lang').value = ai.lang || 'ind+eng';
+      document.getElementById('ai-api-key').value = ai.apiKey || '';
+      toggleModal('modal-ai-settings');
+    }
+
+    function saveAiSettings(e) {
+      e.preventDefault();
+      state.aiSettings = {
+        lang: document.getElementById('ai-ocr-lang').value,
+        apiKey: document.getElementById('ai-api-key').value.trim()
+      };
+      saveState();
+      toggleModal('modal-ai-settings');
+    }
+
+    function openTgSettings() {
+      const s = state.tgSettings || { mode: 'live', token: '', chat1: '', chat2: '' };
+      document.getElementById('tg-mode').value = 'live';
+      document.getElementById('tg-token').value = s.token || '';
+      document.getElementById('tg-chat1').value = s.chat1 || '';
+      document.getElementById('tg-chat2').value = s.chat2 || '';
+      document.getElementById('tg-test-status').textContent = '';
+      toggleModal('modal-tg-settings');
+    }
+
+    function saveTgSettings(e) {
+      e.preventDefault();
+      state.tgSettings = {
+        mode: 'live',
+        token: document.getElementById('tg-token').value.trim(),
+        chat1: document.getElementById('tg-chat1').value.trim(),
+        chat2: document.getElementById('tg-chat2').value.trim(),
+        lastUpdateId: (state.tgSettings && state.tgSettings.lastUpdateId) || 0
+      };
+      saveState();
+      toggleModal('modal-tg-settings');
+      startTgPolling();
+      appendBotMsg('⚙️ <b>Setting Bot diperbarui:</b> Terhubung ke <b>Live Telegram Bot API (Sync 2-Arah Aktif)</b>.');
+    }
+
+    async function testTgConnection() {
+      const token = document.getElementById('tg-token').value.trim();
+      const status = document.getElementById('tg-test-status');
+      if (!token) {
+        status.textContent = '⚠️ Masukkan Bot Token terlebih dahulu.';
+        return;
+      }
+      status.textContent = 'Menghubungi api.telegram.org...';
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${token}/getMe`);
+        const data = await res.json();
+        status.textContent = data.ok
+          ? `✅ Terhubung ke @${data.result.username} (${data.result.first_name})`
+          : `❌ Gagal: ${data.description || 'Token tidak valid'}`;
+      } catch (err) {
+        status.textContent = '❌ Gagal menghubungi Telegram API (periksa koneksi).';
+      }
+    }
+
+    async function forwardToTelegram(akun, plainText) {
+      const s = state.tgSettings;
+      if (!s || s.mode !== 'live' || !s.token) return;
+      const chatId = akun === 'Akun 1' ? s.chat1 : s.chat2;
+      if (!chatId) {
+        appendBotMsg(`⚠️ <b>Sync Telegram:</b> Chat ID untuk <b>${akun}</b> belum diisi di Setting Bot.`);
+        return;
+      }
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${s.token}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chat_id: chatId, text: plainText })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          appendBotMsg(`❌ <b>Gagal kirim ke Telegram (${akun}):</b> ${data.description}`);
+        }
+      } catch (err) {
+        appendBotMsg(`❌ <b>Gagal terhubung ke Telegram API.</b> Periksa koneksi internet.`);
+      }
+    }
+
+    let tgPollTimer = null;
+
+    async function pollTelegramUpdates() {
+      const s = state.tgSettings;
+      if (!s || s.mode !== 'live' || !s.token) return;
+      try {
+        const offset = s.lastUpdateId ? s.lastUpdateId + 1 : 0;
+        const res = await fetch(`https://api.telegram.org/bot${s.token}/getUpdates?offset=${offset}&limit=10`);
+        const data = await res.json();
+        if (!data.ok || !Array.isArray(data.result)) return;
+
+        for (const upd of data.result) {
+          s.lastUpdateId = upd.update_id;
+          const msg = upd.message || upd.edited_message;
+          if (!msg || !msg.text) continue;
+          const chatIdStr = String(msg.chat.id);
+          const akun = chatIdStr === String(s.chat2) ? 'Akun 2' : 'Akun 1';
+          processBotCommand(msg.text, akun, true);
+        }
+        if (data.result.length > 0) saveState();
+      } catch (_) {}
+    }
+
+    function startTgPolling() {
+      if (tgPollTimer) clearInterval(tgPollTimer);
+      const s = state.tgSettings;
+      if (s && s.mode === 'live' && s.token) {
+        pollTelegramUpdates();
+        tgPollTimer = setInterval(pollTelegramUpdates, 4000);
+      }
+    }
+
+    function appendBotMsg(html, isUser = false) {
+      const box = document.getElementById('tg-chat-box');
+      const div = document.createElement('div');
+      div.className = isUser
+        ? 'bg-sky-500 text-slate-950 font-medium p-3 rounded-2xl rounded-tr-none max-w-[85%] ml-auto leading-relaxed'
+        : 'bg-slate-800/90 text-slate-200 p-3 rounded-2xl rounded-tl-none max-w-[85%] leading-relaxed';
+      div.innerHTML = html;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function processBotCommand(text, forcedAkun = null, fromTelegram = false) {
+      const akun = forcedAkun || document.getElementById('bot-sender').value;
+      appendBotMsg(`<b>[${akun}${fromTelegram ? ' • TG' : ''}]</b> ${text}`, true);
+
+      const lower = text.trim().toLowerCase();
+      if (lower === '/saldo') {
+        const w = state.wallets[akun];
+        const lines = Object.keys(w).map(k => `• ${k}: <b>${formatRp(w[k])}</b>`).join('<br/>');
+        appendBotMsg(`📊 <b>Saldo ${akun}:</b><br/>${lines}`);
+        return;
+      }
+
+      const isMasuk = /\b(masuk|terima|gaji|dapat|income)\b/i.test(text);
+      const tipe = isMasuk ? 'masuk' : 'keluar';
+
+      const amtMatch = text.match(/(\d+(?:[.,]\d+)?)\s*(rb|ribu|k|jt|juta)?/i);
+      if (!amtMatch) {
+        appendBotMsg('❌ Nominal tidak ditemukan. Contoh: <code>Keluar 35000 GoPay Kopi</code>');
+        return;
+      }
+      let nominal = parseFloat(amtMatch[1].replace(/\./g, '').replace(',', '.'));
+      const unit = (amtMatch[2] || '').toLowerCase();
+      if (unit === 'rb' || unit === 'ribu' || unit === 'k') nominal *= 1000;
+      if (unit === 'jt' || unit === 'juta') nominal *= 1000000;
+
+      const walletNames = Object.keys(state.walletMeta);
+      const foundWallet = walletNames.find(w => lower.includes(w.toLowerCase())) || walletNames[0] || 'Tunai';
+
+      const ket = text
+        .replace(/^(keluar|bayar|beli|masuk|terima)\s+/i, '')
+        .replace(amtMatch[0], '')
+        .replace(new RegExp(`\\b(pake|pakai|via|dari|ke|${foundWallet})\\b`, 'gi'), '')
+        .replace(/\s+/g, ' ')
+        .trim() || (tipe === 'masuk' ? 'Pemasukan Bot' : 'Pengeluaran Bot');
+
+      addTransaction({ akun, wallet: foundWallet, tipe, nominal, ket, sumber: 'Telegram Bot' });
+      const replyHtml = `✅ <b>Tercatat (${akun})</b><br/>${tipe === 'masuk' ? '+' : '-'} <b>${formatRp(nominal)}</b> via <b>${foundWallet}</b><br/>Ket: ${ket}`;
+      appendBotMsg(replyHtml);
+      forwardToTelegram(akun, `✅ Tercatat (${akun})\n${tipe === 'masuk' ? '+' : '-'} ${formatRp(nominal)} via ${foundWallet}\nKet: ${ket}`);
+    }
+
+    function handleBotSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('tg-input');
+      const val = input.value.trim();
+      if (!val) return;
+      input.value = '';
+      processBotCommand(val);
+    }
+
+    function quickBotCmd(cmd) {
+      processBotCommand(cmd);
+    }
+
+    let scanStream = null;
+
+    async function openScanModal() {
+      syncWalletSelects();
+      document.getElementById('modal-scan-struk').classList.remove('hidden');
+      const video = document.getElementById('scan-video');
+      const status = document.getElementById('scan-status');
+      status.textContent = 'Membuka kamera...';
+
+      try {
+        scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        video.srcObject = scanStream;
+        status.textContent = 'Arahkan kamera ke struk, lalu klik "Ambil & Scan"';
+      } catch (err) {
+        status.textContent = 'Kamera tidak tersedia/ditolak. Anda tetap bisa isi data manual di bawah.';
+      }
+    }
+
+    function closeScanModal() {
+      if (scanStream) {
+        scanStream.getTracks().forEach(t => t.stop());
+        scanStream = null;
+      }
+      document.getElementById('scan-video').srcObject = null;
+      document.getElementById('modal-scan-struk').classList.add('hidden');
+    }
+
+    async function runAIReceiptOCR(imageSource) {
+      const status = document.getElementById('scan-status');
+      status.textContent = '🤖 AI OCR sedang membaca struk...';
+      try {
+        const lang = (state.aiSettings && state.aiSettings.lang) ? state.aiSettings.lang : 'ind+eng';
+        const result = await Tesseract.recognize(imageSource, lang);
+        const text = (result && result.data && result.data.text) ? result.data.text : '';
+        const parsed = parseReceiptText(text);
+
+        if (parsed.nominal > 0) {
+          document.getElementById('scan-nominal').value = parsed.nominal;
+        }
+        if (parsed.wallet) {
+          document.getElementById('scan-wallet').value = parsed.wallet;
+        }
+        if (parsed.merchant) {
+          document.getElementById('scan-ket').value = parsed.merchant;
+        }
+
+        status.textContent = parsed.nominal > 0
+          ? `✅ AI OCR selesai! Terbaca ${formatRp(parsed.nominal)} (${parsed.merchant}).`
+          : '⚠️ Teks struk kurang jelas, silakan lengkapi nominal secara manual.';
+      } catch (err) {
+        status.textContent = '⚠️ Gagal memproses OCR. Silakan isi data secara manual.';
+      }
+    }
+
+    function parseReceiptText(rawText) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const upper = rawText.toUpperCase();
+
+      // 1. Deteksi total pembayaran (prioritaskan baris dengan kata kunci TOTAL / BAYAR)
+      let nominal = 0;
+      const totalLineRegex = /(GRAND\s*TOTAL|TOTAL\s*BAYAR|TOTAL\s*BELANJA|TOTAL|JUMLAH\s*BAYAR|BAYAR)\D*([\d.,]+)/i;
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const m = lines[i].match(totalLineRegex);
+        if (m && m[2]) {
+          const val = parseInt(m[2].replace(/[.,]/g, ''), 10);
+          if (val >= 500) { nominal = val; break; }
+        }
+      }
+      if (!nominal) {
+        const allNums = (rawText.match(/\b\d{1,3}(?:[.,]\d{3})+\b/g) || [])
+          .map(n => parseInt(n.replace(/[.,]/g, ''), 10))
+          .filter(n => n >= 500 && n < 100000000);
+        if (allNums.length) nominal = Math.max(...allNums);
+      }
+
+      // 2. Deteksi E-Wallet / Bank dari daftar dompet aktif
+      const walletNames = Object.keys(state.walletMeta);
+      const wallet = walletNames.find(w => upper.includes(w.toUpperCase())) || null;
+
+      // 3. Deteksi nama merchant dari baris awal yang bukan angka/tanggal
+      const merchantLine = lines.find(l => l.length >= 3 && !/^\d+([\/\-:.]\d+)*$/.test(l) && !/STRUK|RECEIPT|NPWP|JL\.|TELP/i.test(l));
+      const merchant = merchantLine ? merchantLine.slice(0, 40) : 'Struk Belanja (AI Scan)';
+
+      return { nominal, wallet, merchant };
+    }
+
+    function captureReceipt() {
+      const video = document.getElementById('scan-video');
+      const canvas = document.getElementById('scan-canvas');
+      if (!video.videoWidth || !video.videoHeight) {
+        document.getElementById('scan-status').textContent = '⚠️ Kamera belum siap. Gunakan tombol 📁 untuk upload foto struk.';
+        return;
+      }
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      runAIReceiptOCR(canvas);
+    }
+
+    function handleScanFile(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      runAIReceiptOCR(file);
+      e.target.value = '';
+    }
+
+    function handleScanSubmit(e) {
+      e.preventDefault();
+      const akun = document.getElementById('bot-sender').value;
+      const wallet = document.getElementById('scan-wallet').value;
+      const nominal = Number(document.getElementById('scan-nominal').value);
+      const ket = document.getElementById('scan-ket').value.trim();
+
+      if (addTransaction({ akun, wallet, tipe: 'keluar', nominal, ket, sumber: 'Scan Kamera' })) {
+        appendBotMsg(`📷 <i>[${akun}] Scan Struk (${wallet})...</i>`, true);
+        appendBotMsg(`✅ <b>Data Struk Tersimpan (${akun})</b><br/>Dompet: <b>${wallet}</b><br/>Nominal: <b>${formatRp(nominal)}</b><br/>Ket: ${ket}`);
+        e.target.reset();
+        closeScanModal();
+      }
+    }
+
+    function renderAll() {
+      syncWalletSelects();
+      const accounts = currentAccountFilter === 'ALL' ? ['Akun 1', 'Akun 2'] : [currentAccountFilter];
+      const meta = state.walletMeta;
+
+      // 1. Wallets
+      const walletTotals = {};
+      Object.keys(meta).forEach(w => {
+        walletTotals[w] = accounts.reduce((sum, acc) => sum + (state.wallets[acc][w] || 0), 0);
+      });
+
+      const netBalance = Object.values(walletTotals).reduce((a, b) => a + b, 0);
+      document.getElementById('kpi-balance').textContent = formatRp(netBalance);
+
+      document.getElementById('wallet-grid').innerHTML = Object.keys(meta).map(w => `
+        <div class="glass-card rounded-xl p-3.5 border border-slate-800 hover:border-cyan-500/40 transition group relative">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-200 truncate pr-1">${meta[w].icon} ${w}</span>
+            <div class="flex items-center gap-1.5">
+              <span class="px-1.5 py-0.5 text-[10px] rounded border ${meta[w].badge}">Aktif</span>
+              <button onclick="deleteWallet('${w.replace(/'/g, "\\'")}')" title="Hapus ${w}" class="text-slate-500 hover:text-rose-400 text-xs leading-none px-1 transition">✕</button>
+            </div>
+          </div>
+          <p class="text-sm font-extrabold text-white">${formatRp(walletTotals[w])}</p>
+        </div>
+      `).join('');
+
+      // 2. Transactions & KPIs
+      const scopedTx = state.transactions.filter(tx => accounts.includes(tx.akun));
+
+      const incomes = scopedTx.filter(t => t.tipe === 'masuk');
+      const expenses = scopedTx.filter(t => t.tipe === 'keluar');
+      const totalIncome = incomes.reduce((s, t) => s + t.nominal, 0);
+      const totalExpense = expenses.reduce((s, t) => s + t.nominal, 0);
+
+      document.getElementById('kpi-income').textContent = formatRp(totalIncome);
+      document.getElementById('kpi-income-sub').textContent = `${incomes.length} transaksi tercatat`;
+      document.getElementById('kpi-expense').textContent = formatRp(totalExpense);
+      document.getElementById('kpi-expense-sub').textContent = `${expenses.length} transaksi tercatat`;
+
+      // 3. Account Charts (Akun 1 & Akun 2: Pemasukan vs Pengeluaran)
+      const inc1 = state.transactions.filter(t => t.akun === 'Akun 1' && t.tipe === 'masuk').reduce((s, t) => s + t.nominal, 0);
+      const exp1 = state.transactions.filter(t => t.akun === 'Akun 1' && t.tipe === 'keluar').reduce((s, t) => s + t.nominal, 0);
+      const inc2 = state.transactions.filter(t => t.akun === 'Akun 2' && t.tipe === 'masuk').reduce((s, t) => s + t.nominal, 0);
+      const exp2 = state.transactions.filter(t => t.akun === 'Akun 2' && t.tipe === 'keluar').reduce((s, t) => s + t.nominal, 0);
+
+      document.getElementById('stat-inc1').textContent = formatRp(inc1);
+      document.getElementById('stat-exp1').textContent = formatRp(exp1);
+      document.getElementById('stat-inc2').textContent = formatRp(inc2);
+      document.getElementById('stat-exp2').textContent = formatRp(exp2);
+
+      const chartOpts = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { color: '#CBD5E1', font: { size: 11 } } } }
+      };
+
+      const ctx1 = document.getElementById('chart-akun1').getContext('2d');
+      if (chartAkun1Instance) chartAkun1Instance.destroy();
+      chartAkun1Instance = new Chart(ctx1, {
+        type: 'doughnut',
+        data: {
+          labels: ['Pemasukan', 'Pengeluaran'],
+          datasets: [{ data: [inc1 || 0, exp1 || 0], backgroundColor: ['#10B981', '#F43F5E'], borderWidth: 0 }]
+        },
+        options: chartOpts
+      });
+
+      const ctx2 = document.getElementById('chart-akun2').getContext('2d');
+      if (chartAkun2Instance) chartAkun2Instance.destroy();
+      chartAkun2Instance = new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+          labels: ['Pemasukan', 'Pengeluaran'],
+          datasets: [{ data: [inc2 || 0, exp2 || 0], backgroundColor: ['#10B981', '#F43F5E'], borderWidth: 0 }]
+        },
+        options: chartOpts
+      });
+    }
+
+    function exportExcel() {
+      const txRows = state.transactions.map(t => ({
+        Waktu: formatTime(t.ts),
+        Akun: t.akun,
+        Dompet: t.wallet,
+        Tipe: t.tipe,
+        Keterangan: t.ket,
+        Sumber: t.sumber,
+        Nominal: t.nominal
+      }));
+
+      const walletRows = Object.keys(state.walletMeta).map(w => {
+        const a1 = (state.wallets['Akun 1'] && state.wallets['Akun 1'][w]) || 0;
+        const a2 = (state.wallets['Akun 2'] && state.wallets['Akun 2'][w]) || 0;
+        return {
+          'Dompet / Bank': w,
+          'Akun 1': a1,
+          'Akun 2': a2,
+          'Total Saldo': a1 + a2
+        };
+      });
+
+      const wb = XLSX.utils.book_new();
+      const wsTx = XLSX.utils.json_to_sheet(txRows.length ? txRows : [{ Info: 'Belum ada transaksi' }]);
+      const wsWallet = XLSX.utils.json_to_sheet(walletRows);
+      XLSX.utils.book_append_sheet(wb, wsTx, 'Riwayat Mutasi');
+      XLSX.utils.book_append_sheet(wb, wsWallet, 'Saldo Dompet');
+      XLSX.writeFile(wb, `SyncWealth-Laporan-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    }
+
+    function exportCSV() {
+      const rows = [['Waktu', 'Akun', 'Dompet', 'Tipe', 'Keterangan', 'Sumber', 'Nominal']];
+      state.transactions.forEach(t => {
+        rows.push([formatTime(t.ts), t.akun, t.wallet, t.tipe, `"${t.ket.replace(/"/g, '""')}"`, t.sumber, t.nominal]);
+      });
+      const csv = rows.map(r => r.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'syncwealth-laporan.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function resetDemoData() {
+      if (!confirm('Hapus semua riwayat pemasukan, pengeluaran, dan reset semua saldo e-wallet menjadi Rp 0?')) return;
+      state.transactions = [];
+      ['Akun 1', 'Akun 2'].forEach(acc => {
+        if (!state.wallets[acc]) return;
+        Object.keys(state.wallets[acc]).forEach(w => {
+          state.wallets[acc][w] = 0;
+        });
+      });
+      saveState();
+      renderAll();
+      appendBotMsg('↺ <b>Semua riwayat transaksi dan nilai saldo e-wallet telah direset ke Rp 0.</b>');
+    }
+
+    renderAll();
+    startTgPolling();
+
+    // PWA Service Worker Registration
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    // Supabase Cloud Helpers
+    let sbClient = null;
+    function initSupabase() {
+      const sb = state.supabaseSettings;
+      if (sb && sb.url && sb.key && window.supabase) {
+        sbClient = window.supabase.createClient(sb.url, sb.key);
+      }
+    }
+
+    function openSupabaseSettings() {
+      const sb = state.supabaseSettings || { url: '', key: '' };
+      document.getElementById('sb-url').value = sb.url || '';
+      document.getElementById('sb-key').value = sb.key || '';
+      toggleModal('modal-supabase-settings');
+    }
+
+    async function saveSupabaseSettings(e) {
+      e.preventDefault();
+      state.supabaseSettings = {
+        url: document.getElementById('sb-url').value.trim(),
+        key: document.getElementById('sb-key').value.trim()
+      };
+      saveState();
+      initSupabase();
+      toggleModal('modal-supabase-settings');
+      appendBotMsg('☁️ <b>Setting Supabase disimpan.</b> Aplikasi siap sinkron ke Supabase Cloud.');
+    }
+
+    initSupabase();
+  </script>
+</body>
+</html>
